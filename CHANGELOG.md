@@ -3,6 +3,11 @@
 Generated from git history on 2026-09-15. `git log` stays the source
 of truth; this file is the readable summary.
 
+## v0.7.0 — 2026-11-29
+
+- **Xbox 360 vs Original Xbox DNS split (`openpak/prds#169`):** routes the 4 Xbox 360 secondary hosts (`xemacs`/`xeas`/`xetgs`/`xexds.xboxlive.com`) to `SSSL_DNS_SECONDARY_ADDRESS` while keeping all 6 original-Xbox hosts (`as`/`macs`/`tgs` `[.part].xboxlive.com`) and Xbox 360 primary extras (`notice.xbox.com`, `nexus.passport.com`, `macs.xbox.com`) on `SSSL_DNS_DEFAULT_ADDRESS`.
+- Fixed case-sensitive `SSSL_DNS_MAP_*` lookups (Xbox 360 XAM sends uppercase hostnames) and added ceiling+IPv4 filtering for `profile.redirect.overrides`.
+
 ## v0.6.0 — 2026-11-04
 
 - **No longer an open resolver.** OpenPak's own names are answered for anyone; every other name is

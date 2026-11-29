@@ -10,8 +10,9 @@ The only 2 addresses required are for `conntest.nintendowifi.net` and `account.n
 | -------------------------- | -------------------------------------------------------------------------------------- | -------------------------------------- |
 | `SSSL_UDP_PORT`            | UDP port for the DNS server.                                                           | Only if not using TCP.                 |
 | `SSSL_TCP_PORT`            | TPC port for the DNS server.                                                           | Only if not using UDP.                 |
-| `SSSL_DNS_DEFAULT_ADDRESS` | The default address to use for `conntest.nintendowifi.net` and `account.nintendo.net`. | Only if not explicitly mapped.         |
-| `SSSL_DNS_MAP_hostname`    | An explicit mapping of a hostname to an address.                                       | Only if not using the default address. |
+| `SSSL_DNS_DEFAULT_ADDRESS`   | The default address to use for `conntest.nintendowifi.net`, `account.nintendo.net`, profile families and Xbox 360 primary hosts (`notice.xbox.com`, `nexus.passport.com`, `macs.xbox.com`). | Only if not explicitly mapped.         |
+| `SSSL_DNS_SECONDARY_ADDRESS` | IPv4 address of the secondary OpenPak box; routes Xbox 360 KDC/XEXDS names (`xemacs`, `xeas`, `xetgs`, `xexds` `.xboxlive.com`) there while keeping original-Xbox auth (`as`, `macs`, `tgs` `[.part].xboxlive.com`) on the default address. | No. |
+| `SSSL_DNS_MAP_hostname`      | An explicit case-insensitive mapping of a hostname to an address (takes precedence over secondary and profile routing). | Only if not using the default address. |
 | `NETPROFILE_URL`           | OpenPak network profile to answer (default: the website on this box).                  | No.                                    |
 | `SSSL_DNS_STATE_DIR`       | Where the signed ceiling and its highest accepted version persist (default `~/.openpak-sssl-dns`). | No.                     |
 | `SSSL_DNS_UPSTREAM`        | Upstream resolver for every name that is not OpenPak's (default `1.1.1.1`).            | No.                                    |

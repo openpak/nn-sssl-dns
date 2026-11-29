@@ -10,6 +10,7 @@
 
 import { createHash, createPublicKey, verify, KeyObject } from 'node:crypto';
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { isIPv4 } from 'node:net';
 import { join } from 'node:path';
 
 export interface PinnedKey {
@@ -45,8 +46,9 @@ export const CEILING_URL = 'https://openpak.org/api/v1/network/ceiling';
 
 // The platforms whose real consoles use this resolver. It answers the union
 // profile, so its ceiling is the union of these platforms' families. ps3 covers
-// real PS3s and Pier, whose emulated network hands the firmware this resolver.
-export const SERVED_PLATFORMS = ['switch', 'wiiu', '3ds', 'wii', 'ds', 'ps3'];
+// real PS3s and Pier, whose emulated network hands the firmware this resolver;
+// xbox360 and xbox are listed so future signed ceilings apply without a rebuild.
+export const SERVED_PLATFORMS = ['switch', 'wiiu', '3ds', 'wii', 'ds', 'ps3', 'xbox360', 'xbox'];
 
 const BASE64 = /^[A-Za-z0-9+/]+={0,2}$/;
 const LABEL = /^[a-z0-9_-]+$/;
@@ -142,13 +144,19 @@ function covered(name: string, families: string[]): boolean {
 export interface Filtered {
 	suffixes: string[];
 	exact: string[];
+	overrides: Record<string, string>;
 	dropped: string[];
 }
 
 // Keeps every profile name inside the ceiling and drops the others one by
 // one — never the whole profile.
-export function filterProfile(suffixes: unknown[], exact: unknown[], families: string[]): Filtered {
-	const out: Filtered = { suffixes: [], exact: [], dropped: [] };
+export function filterProfile(
+	suffixes: unknown[],
+	exact: unknown[],
+	families: string[],
+	overrides?: Record<string, unknown>
+): Filtered {
+	const out: Filtered = { suffixes: [], exact: [], overrides: {}, dropped: [] };
 	for (const suffix of suffixes) {
 		if (typeof suffix === 'string' && suffix.startsWith('.') && covered(suffix.toLowerCase(), families)) {
 			out.suffixes.push(suffix.toLowerCase());
@@ -161,6 +169,17 @@ export function filterProfile(suffixes: unknown[], exact: unknown[], families: s
 			out.exact.push(name.toLowerCase());
 		} else {
 			out.dropped.push(`exact:${String(name)}`);
+		}
+	}
+	if (overrides && typeof overrides === 'object' && !Array.isArray(overrides)) {
+		for (const [ rawHost, rawIp ] of Object.entries(overrides)) {
+			const host = rawHost.trim().toLowerCase().replace(/\.+$/, '');
+			const ip = typeof rawIp === 'string' ? rawIp.trim() : '';
+			if (host && !host.startsWith('.') && covered(host, families) && isIPv4(ip)) {
+				out.overrides[host] = ip;
+			} else {
+				out.dropped.push(`override:${rawHost}`);
+			}
 		}
 	}
 	return out;

@@ -6,6 +6,7 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { Ceiling, CeilingStore, familiesFor, fetchCeilingBytes, filterProfile } from './ceiling';
 import { KnownSources, NegativeCache, RateLimiter, configFromEnv, createHandler, formatStats, newStats, preserveEdnsSize, udpUpstream } from './guard';
+import { RoutingConfig, resolveOurs, routingConfigFromEnv } from './routing';
 
 process.on('SIGTERM', () => {
 	process.exit();
@@ -13,33 +14,32 @@ process.on('SIGTERM', () => {
 
 dotenv.config();
 
-const addressMap: Record<string, string> = {};
-
-for (const variable in process.env) {
-	if (variable.startsWith('SSSL_DNS_MAP')) {
-		const hostname = variable.split('SSSL_DNS_MAP_')[1];
-		const address = process.env[variable]!;
-
-		addressMap[hostname] = address;
-	}
+let routingConfig: RoutingConfig;
+try {
+	routingConfig = routingConfigFromEnv(process.env);
+} catch (err) {
+	console.log(colors.bgRed(err instanceof Error ? err.message : String(err)));
+	process.exit(1);
 }
 
+const addressMap = routingConfig.explicitMap;
+
 if (!addressMap['conntest.nintendowifi.net']) {
-	if (!process.env.SSSL_DNS_DEFAULT_ADDRESS) {
+	if (!routingConfig.defaultAddress) {
 		console.log(colors.bgRed('Mapping for conntest.nintendowifi.net not found and no default address set. Set either SSSL_DNS_DEFAULT_ADDRESS or SSSL_DNS_MAP_conntest.nintendowifi.net'));
 		process.exit();
 	}
 
-	addressMap['conntest.nintendowifi.net'] = process.env.SSSL_DNS_DEFAULT_ADDRESS;
+	addressMap['conntest.nintendowifi.net'] = routingConfig.defaultAddress;
 }
 
 if (!addressMap['account.nintendo.net']) {
-	if (!process.env.SSSL_DNS_DEFAULT_ADDRESS) {
+	if (!routingConfig.defaultAddress) {
 		console.log(colors.bgRed('Mapping for account.nintendo.net not found and no default address set. Set either SSSL_DNS_DEFAULT_ADDRESS or SSSL_DNS_MAP_account.nintendo.net'));
 		process.exit();
 	}
 
-	addressMap['account.nintendo.net'] = process.env.SSSL_DNS_DEFAULT_ADDRESS;
+	addressMap['account.nintendo.net'] = routingConfig.defaultAddress;
 }
 
 let udpPort = 0;
@@ -96,10 +96,11 @@ if (tcpPort === 0) {
 const OURS_FALLBACK = ['.nintendo.net', '.nintendowifi.net', '.nintendo.com', '.openpak.org', '.gamespy.com', '.battle.net'];
 let oursSuffixes = OURS_FALLBACK;
 let oursExact: string[] = [];
+let oursOverrides: Record<string, string> = {};
 let recheckAfter = 6 * 3600; // seconds; replaced by the profile's own hint
 const NETPROFILE_URL = process.env.NETPROFILE_URL || 'http://127.0.0.1:20010/api/v1/network/profile';
 const ceilingStore = new CeilingStore(process.env.SSSL_DNS_STATE_DIR || join(homedir(), '.openpak-sssl-dns'));
-let lastProfile: { suffixes: unknown[]; exact: unknown[] } | undefined;
+let lastProfile: { suffixes: unknown[]; exact: unknown[]; overrides?: Record<string, unknown> } | undefined;
 let lastCeilingError = '';
 
 function ceilingFamilies(): string[] {
@@ -146,12 +147,13 @@ async function refreshCeiling(): Promise<void> {
 function applyProfile(): void {
 	// No profile yet: the compiled list serves, still clipped to the ceiling.
 	const profile = lastProfile ?? { suffixes: OURS_FALLBACK, exact: [] };
-	const filtered = filterProfile(profile.suffixes, profile.exact, ceilingFamilies());
+	const filtered = filterProfile(profile.suffixes, profile.exact, ceilingFamilies(), profile.overrides);
 	for (const name of filtered.dropped) {
 		console.log(colors.yellow(`profile name outside the signed ceiling dropped: ${name}`));
 	}
 	oursSuffixes = filtered.suffixes;
 	oursExact = filtered.exact;
+	oursOverrides = filtered.overrides;
 }
 
 // A console whose only network setting is a DNS server has nowhere else to
@@ -164,7 +166,7 @@ function applyProfile(): void {
 interface NetworkProfile {
 	version?: number;
 	server?: { address?: string };
-	redirect?: { suffixes?: unknown; exact?: unknown };
+	redirect?: { suffixes?: unknown; exact?: unknown; overrides?: unknown };
 	recheck_after?: number;
 }
 
@@ -176,17 +178,21 @@ async function fetchProfile(): Promise<void> {
 	const profile = await res.json() as NetworkProfile;
 	const suffixes = profile.redirect?.suffixes;
 	const exact = profile.redirect?.exact;
+	const rawOverrides = profile.redirect?.overrides;
+	const overrides = rawOverrides && typeof rawOverrides === 'object' && !Array.isArray(rawOverrides)
+		? rawOverrides as Record<string, unknown>
+		: undefined;
 	// A profile without its lists is no profile; a bad entry inside them is
 	// only that entry, dropped by the ceiling filter.
 	if (!Array.isArray(suffixes) || !Array.isArray(exact)) {
 		throw new Error('profile carries no redirect lists');
 	}
-	lastProfile = { suffixes, exact };
+	lastProfile = { suffixes, exact, overrides };
 	applyProfile();
 	if (typeof profile.recheck_after === 'number' && profile.recheck_after > 0) {
 		recheckAfter = profile.recheck_after;
 	}
-	console.log(colors.green(`network profile applied: version ${profile.version ?? '?'}, ${oursSuffixes.length} families, ${oursExact.length} exact names, recheck ${recheckAfter}s`));
+	console.log(colors.green(`network profile applied: version ${profile.version ?? '?'}, ${oursSuffixes.length} families, ${oursExact.length} exact names, ${Object.keys(oursOverrides).length} overrides, recheck ${recheckAfter}s`));
 }
 
 // Ceiling, then profile: once at boot (fallbacks cover failure), then on the
@@ -217,20 +223,12 @@ async function profileLoop(): Promise<void> {
 	setInterval(tick, Math.max(recheckAfter, 60) * 1000).unref();
 }
 
-const DEFAULT_ADDRESS = process.env.SSSL_DNS_DEFAULT_ADDRESS;
-
 function ours(name: string): string | undefined {
-	if (addressMap[name]) {
-		return addressMap[name];
-	}
-	const lower = name.toLowerCase();
-	if (!DEFAULT_ADDRESS) {
-		return undefined;
-	}
-	if (oursSuffixes.some(suffix => lower.endsWith(suffix)) || oursExact.includes(lower)) {
-		return DEFAULT_ADDRESS;
-	}
-	return undefined;
+	return resolveOurs(name, routingConfig, {
+		suffixes: oursSuffixes,
+		exact: oursExact,
+		overrides: oursOverrides
+	});
 }
 
 // OpenPak: this resolver is reachable from the internet, because a console's DNS setting is

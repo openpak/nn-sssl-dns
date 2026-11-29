@@ -115,5 +115,23 @@ test('names outside the ceiling are dropped one by one, never the whole profile'
 	);
 	assert.deepEqual(out.suffixes, ['.nintendo.net', '.account.nintendo.com']);
 	assert.deepEqual(out.exact, ['nintendo.net', 'x.demonware.net', 'nncs1.app.nintendowifi.net']);
+	assert.deepEqual(out.overrides, {});
 	assert.deepEqual(out.dropped, ['family:.battle.net', 'family:.com', 'family:42', 'exact:evil.example.org', 'exact:openpak.org.evil.com']);
+});
+
+test('profile overrides are filtered through the ceiling and validated as IPv4', () => {
+	const families = familiesFor(verifyEnvelope(envelope(payload(3)), keys));
+	const out = filterProfile(
+		['.nintendowifi.net'],
+		[],
+		families,
+		{
+			'NNCS2.app.nintendowifi.net.': '145.241.228.207',
+			'evil.example.org': '145.241.228.207',
+			'badip.nintendowifi.net': 'not-an-ip',
+			'.nintendowifi.net': '145.241.228.207'
+		}
+	);
+	assert.deepEqual(out.overrides, { 'nncs2.app.nintendowifi.net': '145.241.228.207' });
+	assert.deepEqual(out.dropped, ['override:evil.example.org', 'override:badip.nintendowifi.net', 'override:.nintendowifi.net']);
 });

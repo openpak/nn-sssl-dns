@@ -4,8 +4,8 @@ OpenPak's Console DNS Server.
 
 | | |
 | --- | --- |
-| Network | Wii U, 3DS, Wii, DS, Switch |
-| Role | DNS server for consoles whose only knob is a DNS setting: answers Nintendo hostnames with the OpenPak box, recurses other names only for consoles that already asked for an OpenPak name (everyone else is refused) |
+| Network | Wii U, 3DS, Wii, DS, Switch, PS3, Xbox, Xbox 360 |
+| Role | DNS server for consoles whose only knob is a DNS setting: answers console hostnames with the right OpenPak box (primary or secondary), recurses other names only for consoles that already asked for an OpenPak name (everyone else is refused) |
 | Depends on | OpenPak network profile and signed redirect ceiling on `openpak.org` (compiled-in list if unavailable); upstream resolver `1.1.1.1` by default |
 | Image | `ghcr.io/openpak/nn-sssl-dns` |
 | Based on | [Pretendo `SSSL-DNS`](https://github.com/PretendoNetwork/SSSL-DNS) (AGPL-3.0) |
