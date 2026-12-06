@@ -32,6 +32,19 @@ docker compose up -d --build dns
 - [Deploy](docs/deploy.md)
 - [Provenance](docs/provenance.md)
 
+## Local testing and contributing
+
+Run the clean-checkout check without owner credentials or production access:
+
+```sh
+cd dns && npm ci && npm run build && npm test
+```
+
+Copy `dns/example.env` for local runs; never point production consoles at a local test resolver.
+
+- **Quickstart & starter tasks:** [Repository quickstarts](https://docs.openpak.org/contributors/quickstarts/) · [Contributor backlog](https://docs.openpak.org/contributors/backlog/) · [Ports](https://docs.openpak.org/contributors/ports/)
+- **Owner & triage:** `core / wiiu-3ds` team · [Issues](https://github.com/openpak/nn-sssl-dns/issues) · [CONTRIBUTING.md](https://github.com/openpak/.github/blob/main/CONTRIBUTING.md) · [SECURITY.md](https://github.com/openpak/.github/blob/main/SECURITY.md)
+
 ## Licence
 
 AGPL-3.0-only. See [LICENSE](LICENSE).
