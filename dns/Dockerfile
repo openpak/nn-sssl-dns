@@ -4,7 +4,7 @@ ARG app_dir="/home/node/app"
 
 
 # * Base Node.js image
-FROM node:20-alpine AS base
+FROM node:24-alpine3.24 AS base
 ARG app_dir
 WORKDIR ${app_dir}
 
@@ -35,15 +35,27 @@ RUN npm run build
 
 
 # * Running the final application
-FROM base AS final
+# Keep the APK inventory and only the libraries required at runtime.
+FROM alpine:3.24 AS runtime
+RUN apk --root /runtime --initdb --no-cache --keys-dir /etc/apk/keys \
+    --repositories-file /etc/apk/repositories add --no-scripts alpine-release ca-certificates-bundle libstdc++ \
+ && mkdir -p /runtime/tmp && chmod 1777 /runtime/tmp
+
+FROM scratch
+COPY --from=runtime /runtime/ /
+COPY --from=build /usr/local/bin/node /usr/local/bin/node
+COPY --from=build /usr/local/share/doc/node/ /usr/local/share/doc/node/
+ENTRYPOINT ["/usr/local/bin/node"]
+
 ARG app_dir
+WORKDIR ${app_dir}
 
 ENV NODE_ENV=production
-USER node
+USER 1000:1000
 
 COPY package.json .
 
 COPY --from=dependencies ${app_dir}/node_modules ${app_dir}/node_modules
 COPY --from=build ${app_dir}/dist ${app_dir}/dist
 
-CMD ["node", "."]
+CMD ["dist/server.js"]
