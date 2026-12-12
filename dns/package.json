@@ -6,7 +6,7 @@
 	"scripts": {
 		"lint": "npx eslint .",
 		"build": "npm run lint && npm run clean && npx tsc && npx tsc-alias",
-		"clean": "npx rimraf ./dist",
+		"clean": "node -e \"require('node:fs').rmSync('dist', {recursive:true, force:true})\"",
 		"start": "node --enable-source-maps .",
 		"test": "node --experimental-strip-types --no-warnings --test test/*.test.ts"
 	},
@@ -19,13 +19,13 @@
 		"table": "^6.8.1"
 	},
 	"devDependencies": {
+		"@eslint/js": "^10.0.1",
 		"@types/dns2": "^2.0.8",
 		"@types/node": "^20.19.43",
-		"@typescript-eslint/eslint-plugin": "^8.70.1",
-		"@typescript-eslint/parser": "^8.70.1",
-		"eslint": "^8.57.1",
-		"rimraf": "^5.0.5",
+		"eslint": "^10.17.0",
+		"globals": "^17.15.0",
 		"tsc-alias": "^1.8.8",
-		"typescript": "~5.9"
+		"typescript": "~5.9",
+		"typescript-eslint": "^8.75.0"
 	}
 }

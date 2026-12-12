@@ -34,7 +34,7 @@ docker compose up -d --build dns
 
 ## Local testing and contributing
 
-Run the clean-checkout check without owner credentials or production access:
+Use Node.js 22.13 or a newer 22.x release for the clean-checkout check. No owner credentials or production access are needed.
 
 ```sh
 cd dns && npm ci && npm run build && npm test
