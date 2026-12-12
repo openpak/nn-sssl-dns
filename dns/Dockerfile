@@ -12,10 +12,14 @@ WORKDIR ${app_dir}
 # * Installing production dependencies
 FROM base AS dependencies
 
+# Exclude the dns2 sample TLS key before copying any dependency layers into runtime.
 RUN --mount=type=bind,source=package.json,target=package.json \
 	--mount=type=bind,source=package-lock.json,target=package-lock.json \
 	--mount=type=cache,target=/root/.npm \
-	npm ci --omit=dev
+	npm ci --omit=dev && \
+	rm -rf node_modules/dns2/example && \
+	node -e "require('dns2')" && \
+	test -z "$(find node_modules -name '*.key' -print -quit)"
 
 
 # * Installing development dependencies and building the application
@@ -34,7 +38,7 @@ RUN npm run build
 FROM base AS final
 ARG app_dir
 
-ENV NODE_ENV production
+ENV NODE_ENV=production
 USER node
 
 COPY package.json .
