@@ -5,7 +5,7 @@ ARG nginx_version="1.24.0"
 ARG nginx_dir="/opt/nginx"
 
 
-FROM ubuntu:24.04 AS build
+FROM ubuntu:24.04@sha256:168a88cc61bdd95c8f871e3903d4e0a525e340c2b28a70dadd6d1503ecc7c391 AS build
 
 # * Install build dependencies
 RUN apt-get update \
@@ -34,7 +34,8 @@ RUN make -j$(nproc)
 RUN make install
 
 
-FROM ubuntu:24.04 AS final
+# The nginx master binds 80 and 443 and opens mounted keys. Change the listener, key and log permissions together before dropping master privileges.
+FROM ubuntu:24.04@sha256:168a88cc61bdd95c8f871e3903d4e0a525e340c2b28a70dadd6d1503ecc7c391 AS final
 
 # * Create required directories
 RUN mkdir -p /var/log/nginx

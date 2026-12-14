@@ -4,7 +4,7 @@ ARG app_dir="/home/node/app"
 
 
 # * Base Node.js image
-FROM node:24-alpine3.24 AS base
+FROM node:24-alpine3.24@sha256:0a86784c21bbebb1d901d01fcfb06659da580c0d7e81a712d93e4fa2fb3a89f0 AS base
 ARG app_dir
 WORKDIR ${app_dir}
 
@@ -36,7 +36,7 @@ RUN npm run build
 
 # * Running the final application
 # Keep the APK inventory and only the libraries required at runtime.
-FROM alpine:3.24 AS runtime
+FROM alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf AS runtime
 RUN apk --root /runtime --initdb --no-cache --keys-dir /etc/apk/keys \
     --repositories-file /etc/apk/repositories add --no-scripts alpine-release ca-certificates-bundle libstdc++ \
  && mkdir -p /runtime/tmp && chmod 1777 /runtime/tmp
