@@ -8,10 +8,6 @@ import { Ceiling, CeilingStore, familiesFor, fetchCeilingBytes, filterProfile } 
 import { KnownSources, NegativeCache, RateLimiter, configFromEnv, createHandler, formatStats, newStats, preserveEdnsSize, udpUpstream } from './guard';
 import { RoutingConfig, resolveOurs, routingConfigFromEnv } from './routing';
 
-process.on('SIGTERM', () => {
-	process.exit();
-});
-
 dotenv.config();
 
 let routingConfig: RoutingConfig;
@@ -331,3 +327,27 @@ server.listen({
 } as never); // dns2 accepts { port, address } at runtime; its typings only know a port
 
 void profileLoop();
+
+let stopping = false;
+function shutdown(): void {
+	if (stopping) {
+		return;
+	}
+	stopping = true;
+	setTimeout(() => {
+		console.warn('Shutdown deadline reached, closing remaining connections');
+		process.exit(0);
+	}, 6000).unref();
+
+	async function drain(): Promise<void> {
+		await server.close();
+	}
+
+	drain().then(() => process.exit(0), error => {
+		console.error(error);
+		process.exit(1);
+	});
+}
+
+process.on('SIGTERM', shutdown);
+process.on('SIGINT', shutdown);

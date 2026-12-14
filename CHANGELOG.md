@@ -3,6 +3,10 @@
 Generated from git history on 2026-09-15. `git log` stays the source
 of truth; this file is the readable summary.
 
+## v0.7.2 — 2026-12-14
+
+- Handle termination during service restarts. Close the configured DNS listeners on termination and bound the wait for connected clients.
+
 ## v0.7.0 — 2026-11-29
 
 - **Xbox 360 vs Original Xbox DNS split (`openpak/prds#169`):** routes the 4 Xbox 360 secondary hosts (`xemacs`/`xeas`/`xetgs`/`xexds.xboxlive.com`) to `SSSL_DNS_SECONDARY_ADDRESS` while keeping all 6 original-Xbox hosts (`as`/`macs`/`tgs` `[.part].xboxlive.com`) and Xbox 360 primary extras (`notice.xbox.com`, `nexus.passport.com`, `macs.xbox.com`) on `SSSL_DNS_DEFAULT_ADDRESS`.
